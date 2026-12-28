@@ -12368,6 +12368,12 @@ SDValue RISCVTargetLowering::lowerEXTRACT_VECTOR_ELT(SDValue Op,
     return DAG.getNode(ISD::SRL, DL, XLenVT, Extracted, Shamt);
   }
 
+  // Track whether this is a lone constant-index extract before Vec is rewritten
+  // or converted to a scalable vector. Multiple extracts of the same vector
+  // should keep sharing a single store to the stack.
+  bool IsSingleConstExtract = VecVT.isFixedLengthVector() && Vec.hasOneUse() &&
+                              isa<ConstantSDNode>(Idx);
+
   // If this is a fixed vector, we need to convert it to a scalable vector.
   MVT ContainerVT = VecVT;
   if (VecVT.isFixedLengthVector()) {
@@ -12424,7 +12430,8 @@ SDValue RISCVTargetLowering::lowerEXTRACT_VECTOR_ELT(SDValue Op,
   // consider adding an inverse BUILD_VECTOR node?
   MVT LMUL2VT =
       RISCVTargetLowering::getM1VT(ContainerVT).getDoubleNumVectorElementsVT();
-  if (ContainerVT.bitsGT(LMUL2VT) && VecVT.isFixedLengthVector())
+  if (ContainerVT.bitsGT(LMUL2VT) && VecVT.isFixedLengthVector() &&
+      !IsSingleConstExtract)
     return SDValue();
 
   // If the index is 0, the vector is already in the right position.
